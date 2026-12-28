@@ -1,18 +1,26 @@
-import { Body, Controller, Delete, Param, Put } from '@nestjs/common'
-import { UsersService } from '../domain/users.service'
-import { UpdateUserDto } from './dtos/update-user.dto'
+import { Body, Controller, Delete, Get, HttpCode, Patch } from '@nestjs/common'
+import { type AuthenticatedUser, CurrentUser, OnlyFor } from '../../../common/http/access.js'
+import { UsersService } from '../domain/users.service.js'
+import { presentUser, UpdateUserDto } from './user.dto.js'
 
-@Controller('users')
+@Controller('users/me')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly users: UsersService) {}
 
-  @Put(':id')
-  update(@Param('id') id: string, @Body() userDto: UpdateUserDto) {
-    return this.usersService.update(id, userDto)
+  @Get()
+  async show(@CurrentUser() { id }: AuthenticatedUser) {
+    return presentUser(await this.users.get(id))
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(id)
+  @Patch()
+  async update(@CurrentUser() { id }: AuthenticatedUser, @Body() changes: UpdateUserDto) {
+    return presentUser(await this.users.update(id, changes))
+  }
+
+  @Delete()
+  @OnlyFor('customer')
+  @HttpCode(204)
+  async remove(@CurrentUser() { id }: AuthenticatedUser) {
+    await this.users.remove(id)
   }
 }

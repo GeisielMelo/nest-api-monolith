@@ -1,13 +1,12 @@
-import { provideUsersRepository } from './domain/repositories/user.repository.provider'
-import { UsersController } from './http/users.controller'
-import { UsersService } from './domain/users.service'
-import { User } from './domain/models/user.model'
-import { TypeOrmModule } from '@nestjs/typeorm'
 import { Module } from '@nestjs/common'
+import { UsersRepository } from './domain/users.repository.js'
+import { UsersService } from './domain/users.service.js'
+import { UsersController } from './http/users.controller.js'
+import { PostgresUsersRepository } from './persistence/postgres-users.repository.js'
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User])],
   controllers: [UsersController],
-  providers: [UsersService, ...provideUsersRepository()],
+  providers: [UsersService, { provide: UsersRepository, useClass: PostgresUsersRepository }],
+  exports: [UsersService],
 })
 export class UsersModule {}
