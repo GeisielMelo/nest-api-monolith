@@ -48,6 +48,20 @@ and compares it with the income the customer declared. Each customer can have on
 No module reads another module's tables. When something happens, such as a new account or a decision, the module saves an
 event in the same transaction as the change. The event then goes to a Redis queue for each module that needs it.
 
+## Design patterns
+
+| Pattern | Where it is used |
+|---|---|
+| Repository | [Business rules](src/modules/credit-requests/domain/credit-requests.repository.ts) do not know the data is in PostgreSQL |
+| Adapter | The [file storage](src/common/storage/s3-file-storage.ts), the [credit service](src/modules/credit-requests/analysis/credit-engine.client.ts) and the [e-mail](src/modules/notifications/mailer.ts) can each be replaced in one place |
+| State machine | A [credit request](src/modules/credit-requests/domain/credit-request.ts) only accepts the status changes in its table |
+| Observer | Modules [react to events](src/modules/notifications/notifications.queue.ts) without the sender knowing them |
+| Transactional outbox | Each event is saved with its change and [delivered later](src/common/events/outbox-relay.service.ts) |
+| CQRS | The analyst's searches [read a copy](src/modules/management/management-search.service.ts) made for them, separate from the data that changes |
+
+The code follows SOLID. The clearest example is dependency inversion: business rules depend on interfaces, and Nest injects
+the PostgreSQL, S3 and HTTP versions. The unit tests use versions in memory instead.
+
 ## When something fails
 
 - **The credit service is down:** the job tries three times, then sends the request to an analyst.
