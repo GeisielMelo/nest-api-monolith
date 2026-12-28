@@ -8,7 +8,7 @@ export class UserDeletedListener {
   constructor(private readonly auth: AuthService) {}
 
   @OnEvent('user.deleted', { suppressErrors: false })
-  async closeSessions({ payload }: DeliveredEvent<'user.deleted'>) {
-    await this.auth.closeAllSessions(payload.userId)
+  async closeSessions({ event }: DeliveredEvent<'user.deleted'>) {
+    await this.auth.closeAllSessions(event.payload.userId)
   }
 }

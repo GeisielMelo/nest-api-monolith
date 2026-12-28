@@ -20,7 +20,7 @@ import { type AuthenticatedUser, CurrentUser, OnlyFor } from '../../../common/ht
 import { PageQuery } from '../../../common/http/pagination.js'
 import { CreditRequestsService } from '../domain/credit-requests.service.js'
 import { MAX_DOCUMENT_SIZE } from '../domain/document.js'
-import { toCents } from '../domain/money.js'
+import { toCents } from '../../../common/money.js'
 import { DecisionDto, OpenRequestDto, presentRequest } from './credit-request.dto.js'
 
 @Controller('credit-requests')

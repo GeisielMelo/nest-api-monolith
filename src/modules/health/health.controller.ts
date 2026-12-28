@@ -6,8 +6,8 @@ import type { Response } from 'express'
 import type { Connection } from 'mongoose'
 import { DataSource } from 'typeorm'
 import { Public } from '../../common/http/access.js'
-import { NOTIFICATIONS_QUEUE } from '../notifications/notifications.queue.js'
 
+export const HEALTH_QUEUE = 'health'
 const TIMEOUT = 2000
 
 async function isUp(check: () => Promise<unknown>): Promise<boolean> {
@@ -24,7 +24,7 @@ export class HealthController {
   constructor(
     private readonly dataSource: DataSource,
     @InjectConnection() private readonly mongo: Connection,
-    @InjectQueue(NOTIFICATIONS_QUEUE) private readonly queue: Queue,
+    @InjectQueue(HEALTH_QUEUE) private readonly queue: Queue,
   ) {}
 
   @Get()

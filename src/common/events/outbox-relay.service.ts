@@ -51,7 +51,9 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
         .getMany()
 
       for (const { id, name, payload, requestId } of messages) {
-        await runWithRequestId(requestId ?? undefined, () => this.emitter.emitAsync(name, { id, payload }))
+        await runWithRequestId(requestId ?? undefined, () =>
+          this.emitter.emitAsync(name, { id, event: { name, payload } }),
+        )
       }
       if (messages.length > 0)
         await manager.delete(

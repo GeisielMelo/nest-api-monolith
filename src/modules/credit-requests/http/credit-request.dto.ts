@@ -1,7 +1,7 @@
 import { IsBoolean, IsInt, IsNumber, IsString, Length, Max, Min } from 'class-validator'
 import { Trim } from '../../../common/http/trim.js'
 import type { CreditRequest } from '../domain/credit-request.js'
-import { fromCents } from '../domain/money.js'
+import { fromCents } from '../../../common/money.js'
 
 export class OpenRequestDto {
   @IsNumber({ maxDecimalPlaces: 2 })

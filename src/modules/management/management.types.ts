@@ -8,16 +8,10 @@ import {
   ObjectType,
   registerEnumType,
 } from '@nestjs/graphql'
-import { IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
+import { type Status, STATUSES } from '../credit-requests/domain/credit-request.js'
 
-export enum RequestStatus {
-  waiting_document = 'waiting_document',
-  in_analysis = 'in_analysis',
-  manual_review = 'manual_review',
-  approved = 'approved',
-  denied = 'denied',
-  cancelled = 'cancelled',
-}
+const RequestStatus = Object.fromEntries(STATUSES.map((status) => [status, status]))
 
 registerEnumType(RequestStatus, { name: 'RequestStatus' })
 
@@ -54,7 +48,7 @@ export class CreditRequestView {
   monthlyIncome: number
 
   @Field(() => RequestStatus)
-  status: RequestStatus
+  status: Status
 
   @Field(() => String, { nullable: true })
   reason: string | null
@@ -114,8 +108,8 @@ export class CustomersArgs extends PageArgs {
 export class CreditRequestsArgs extends PageArgs {
   @Field(() => RequestStatus, { nullable: true })
   @IsOptional()
-  @IsEnum(RequestStatus)
-  status?: RequestStatus
+  @IsIn(STATUSES)
+  status?: Status
 
   @Field(() => ID, { nullable: true })
   @IsOptional()

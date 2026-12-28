@@ -9,11 +9,13 @@ export interface DomainEvents {
   'credit-request.decided': { requestId: string; customerId: string; approved: boolean; reason: string }
 }
 
-export type EventName = keyof DomainEvents
+type EventName = keyof DomainEvents
 
-export type DomainEvent = { [Name in EventName]: { name: Name; payload: DomainEvents[Name] } }[EventName]
+export type DomainEvent<Name extends EventName = EventName> = {
+  [Key in Name]: { name: Key; payload: DomainEvents[Key] }
+}[Name]
 
-export interface DeliveredEvent<Name extends EventName> {
+export interface DeliveredEvent<Name extends EventName = EventName> {
   id: string
-  payload: DomainEvents[Name]
+  event: DomainEvent<Name>
 }

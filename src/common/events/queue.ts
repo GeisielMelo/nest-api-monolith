@@ -1,10 +1,13 @@
 import type { Job, JobsOptions, Queue } from 'bullmq'
 import { currentRequestId, runWithRequestId } from '../logging/request-context.js'
+import type { DeliveredEvent, DomainEvent } from './domain-events.js'
 
-export interface JobData<Payload> {
-  payload: Payload
+export interface EventJobData {
+  event: DomainEvent
   requestId?: string
 }
+
+export type EventJob = Job<EventJobData>
 
 export const JOB_OPTIONS: JobsOptions = {
   attempts: 3,
@@ -13,15 +16,12 @@ export const JOB_OPTIONS: JobsOptions = {
   removeOnFail: { age: 7 * 24 * 3600 },
 }
 
-export async function enqueue(queue: Queue, name: string, eventId: string, payload: object) {
-  await queue.add(name, { payload, requestId: currentRequestId() }, { jobId: `${name}-${eventId}` })
+export async function enqueue(queue: Queue<EventJobData>, { id, event }: DeliveredEvent) {
+  await queue.add(event.name, { event, requestId: currentRequestId() }, { jobId: `${event.name}-${id}` })
 }
 
-export function runJob<Payload, Result>(
-  job: Job<JobData<Payload>>,
-  action: (payload: Payload) => Promise<Result>,
-): Promise<Result> {
-  return runWithRequestId(job.data.requestId, () => action(job.data.payload))
+export function runJob({ data }: EventJob, action: (event: DomainEvent) => Promise<void>): Promise<void> {
+  return runWithRequestId(data.requestId, () => action(data.event))
 }
 
 export function isLastAttempt(job: Job): boolean {

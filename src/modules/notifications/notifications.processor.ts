@@ -1,14 +1,10 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq'
-import type { Job } from 'bullmq'
 import type { DomainEvents } from '../../common/events/domain-events.js'
-import { type JobData, runJob } from '../../common/events/queue.js'
+import { type EventJob, runJob } from '../../common/events/queue.js'
 import { UsersService } from '../users/domain/users.service.js'
 import { decisionEmail, welcomeEmail } from './emails.js'
 import { Mailer } from './mailer.js'
 import { NOTIFICATIONS_QUEUE } from './notifications.queue.js'
-
-type Created = DomainEvents['user.created']
-type Decided = DomainEvents['credit-request.decided']
 
 @Processor(NOTIFICATIONS_QUEUE)
 export class NotificationsProcessor extends WorkerHost {
@@ -19,11 +15,15 @@ export class NotificationsProcessor extends WorkerHost {
     super()
   }
 
-  async process(job: Job<JobData<Created | Decided>>) {
-    await runJob(job, async (payload) => {
-      if ('email' in payload) return this.mailer.send(welcomeEmail(payload))
-      const contact = await this.users.findContact(payload.customerId)
-      if (contact) await this.mailer.send(decisionEmail(contact, payload.approved))
+  process(job: EventJob) {
+    return runJob(job, async ({ name, payload }) => {
+      if (name === 'user.created') await this.mailer.send(welcomeEmail(payload))
+      if (name === 'credit-request.decided') await this.sendDecision(payload)
     })
+  }
+
+  private async sendDecision({ customerId, approved }: DomainEvents['credit-request.decided']) {
+    const contact = await this.users.findContact(customerId)
+    if (contact) await this.mailer.send(decisionEmail(contact, approved))
   }
 }

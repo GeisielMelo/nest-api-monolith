@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
+import { isUUID } from 'class-validator'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { DomainError } from '../../../common/errors/domain.error.js'
 import type { AuthenticatedUser } from '../../../common/http/access.js'
@@ -40,9 +41,9 @@ export class AuthService {
   }
 
   async refresh(token: string | undefined): Promise<Tokens> {
-    const [sessionId = '', secret = ''] = token?.split('.') ?? []
-    const session = /^[\da-f-]{36}$/.test(sessionId) ? await this.sessions.find(sessionId) : null
-    if (!session || session.expiresAt <= new Date()) throw this.expired()
+    const { sessionId, secret } = this.readRefresh(token)
+    const session = sessionId ? await this.sessions.find(sessionId) : null
+    if (!sessionId || !session || session.expiresAt <= new Date()) throw this.expired()
 
     const next = this.newRefreshSecret()
     const rotated = await this.sessions.rotate(sessionId, this.hash(secret), {
@@ -59,8 +60,8 @@ export class AuthService {
   }
 
   async signOut(token: string | undefined): Promise<void> {
-    const [sessionId = '', secret = ''] = token?.split('.') ?? []
-    if (!/^[\da-f-]{36}$/.test(sessionId)) return
+    const { sessionId, secret } = this.readRefresh(token)
+    if (!sessionId) return
     const session = await this.sessions.find(sessionId)
     if (session?.refreshHash === this.hash(secret)) await this.sessions.remove(sessionId)
   }
@@ -70,7 +71,7 @@ export class AuthService {
     if (!claims || !(await this.sessions.isActive(claims.sid))) {
       throw new DomainError('unauthenticated', 'not_signed_in', 'Sign in to continue.')
     }
-    return { id: claims.sub, role: claims.role, sessionId: claims.sid }
+    return { id: claims.sub, role: claims.role }
   }
 
   async closeAllSessions(userId: string): Promise<void> {
@@ -101,6 +102,11 @@ export class AuthService {
     } catch {
       return null
     }
+  }
+
+  private readRefresh(token = '') {
+    const [sessionId = '', secret = ''] = token.split('.')
+    return { sessionId: isUUID(sessionId) ? sessionId : null, secret }
   }
 
   private newRefreshSecret() {

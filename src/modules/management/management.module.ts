@@ -5,10 +5,11 @@ import { GraphQLModule } from '@nestjs/graphql'
 import { MongooseModule } from '@nestjs/mongoose'
 import { SETTINGS, type Settings } from '../../config/settings.js'
 import { CustomerDocument, CustomerSchema } from './customer.schema.js'
+import { ManagementProjection } from './management-projection.service.js'
+import { ManagementSearch } from './management-search.service.js'
 import { ManagementProcessor } from './management.processor.js'
 import { MANAGEMENT_QUEUE, ManagementQueue } from './management.queue.js'
 import { ManagementResolver } from './management.resolver.js'
-import { ManagementService } from './management.service.js'
 import { RequestDocument, RequestSchema } from './request.schema.js'
 
 @Module({
@@ -30,6 +31,12 @@ import { RequestDocument, RequestSchema } from './request.schema.js'
       includeStacktraceInErrorResponses: false,
     }),
   ],
-  providers: [ManagementService, ManagementQueue, ManagementProcessor, ManagementResolver],
+  providers: [
+    ManagementProjection,
+    ManagementSearch,
+    ManagementQueue,
+    ManagementProcessor,
+    ManagementResolver,
+  ],
 })
 export class ManagementModule {}

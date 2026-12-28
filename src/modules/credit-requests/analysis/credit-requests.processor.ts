@@ -1,14 +1,9 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq'
 import { Logger } from '@nestjs/common'
-import type { Job } from 'bullmq'
-import type { DomainEvents } from '../../../common/events/domain-events.js'
-import { isLastAttempt, type JobData, runJob } from '../../../common/events/queue.js'
+import { type EventJob, isLastAttempt, runJob } from '../../../common/events/queue.js'
 import { CreditRequestsService } from '../domain/credit-requests.service.js'
 import { CreditEngine } from './credit-engine.client.js'
 import { CREDIT_REQUESTS_QUEUE } from './credit-requests.queue.js'
-
-type Submitted = DomainEvents['credit-request.submitted']
-type Deleted = DomainEvents['user.deleted']
 
 @Processor(CREDIT_REQUESTS_QUEUE, { concurrency: 5 })
 export class CreditRequestsProcessor extends WorkerHost {
@@ -21,14 +16,14 @@ export class CreditRequestsProcessor extends WorkerHost {
     super()
   }
 
-  async process(job: Job<JobData<Submitted | Deleted>>) {
-    await runJob(job, async (payload) => {
-      if ('requestId' in payload) await this.analyse(payload, isLastAttempt(job))
-      else await this.requests.removeAllFrom(payload.userId)
+  process(job: EventJob) {
+    return runJob(job, async ({ name, payload }) => {
+      if (name === 'credit-request.submitted') await this.analyse(payload.requestId, isLastAttempt(job))
+      if (name === 'user.deleted') await this.requests.removeAllFrom(payload.userId)
     })
   }
 
-  private async analyse({ requestId }: Submitted, lastAttempt: boolean) {
+  private async analyse(requestId: string, lastAttempt: boolean) {
     const request = await this.requests.findForAnalysis(requestId)
     if (!request) return
     const { result, reason } = await this.engine.analyse(request.data).catch((error: unknown) => {

@@ -1,8 +1,8 @@
 import { Args, Query, Resolver } from '@nestjs/graphql'
 import { OnlyFor } from '../../common/http/access.js'
-import { fromCents, toCents } from '../credit-requests/domain/money.js'
+import { fromCents, toCents } from '../../common/money.js'
 import type { CustomerDocument } from './customer.schema.js'
-import { ManagementService } from './management.service.js'
+import { ManagementSearch } from './management-search.service.js'
 import {
   CreditRequestPage,
   CreditRequestsArgs,
@@ -24,18 +24,18 @@ function presentCustomer({
 @Resolver()
 @OnlyFor('analyst')
 export class ManagementResolver {
-  constructor(private readonly management: ManagementService) {}
+  constructor(private readonly search: ManagementSearch) {}
 
   @Query(() => CustomerPage)
-  async customers(@Args() { search, page, perPage }: CustomersArgs): Promise<CustomerPage> {
-    const { items, total } = await this.management.searchCustomers(search, page, perPage)
+  async customers(@Args() { search: text, page, perPage }: CustomersArgs): Promise<CustomerPage> {
+    const { items, total } = await this.search.customers(text, page, perPage)
     return { items: items.map(presentCustomer), total }
   }
 
   @Query(() => CreditRequestPage)
   async creditRequests(@Args() args: CreditRequestsArgs): Promise<CreditRequestPage> {
     const { minAmount, maxAmount, page, perPage, ...filters } = args
-    const { items, total } = await this.management.searchRequests(
+    const { items, total } = await this.search.creditRequests(
       {
         ...filters,
         minAmount: minAmount === undefined ? undefined : toCents(minAmount),
@@ -45,16 +45,13 @@ export class ManagementResolver {
       perPage,
     )
     return {
-      items: items.map(
-        ({ _id: id, customer, amount, monthlyIncome, status, ...request }): CreditRequestView => ({
-          ...request,
-          id,
-          status: status as CreditRequestView['status'],
-          amount: fromCents(amount),
-          monthlyIncome: fromCents(monthlyIncome),
-          customer: customer && !customer.deleted ? presentCustomer(customer) : undefined,
-        }),
-      ),
+      items: items.map(({ _id: id, customer, amount, monthlyIncome, ...request }): CreditRequestView => ({
+        ...request,
+        id,
+        amount: fromCents(amount),
+        monthlyIncome: fromCents(monthlyIncome),
+        customer: customer && !customer.deleted ? presentCustomer(customer) : undefined,
+      })),
       total,
     }
   }

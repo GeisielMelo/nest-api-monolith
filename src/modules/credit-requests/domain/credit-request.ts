@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { DomainError } from '../../../common/errors/domain.error.js'
 import type { DomainEvent } from '../../../common/events/domain-events.js'
 
-export const DOCUMENT_REQUIRED_ABOVE = 10_000_00
+const DOCUMENT_REQUIRED_ABOVE = 10_000_00
 
 export const STATUSES = [
   'waiting_document',
