@@ -1,15 +1,33 @@
-import { provideAuthRepository } from './domain/repositories/auth.repository.provider'
-import { User } from '../users/domain/models/user.model'
-import { AuthController } from './http/auth.controller'
-import { AuthService } from './domain/auth.service'
-import { Token } from './domain/models/token.model'
-import { TypeOrmModule } from '@nestjs/typeorm'
-import { JwtService } from '@nestjs/jwt'
 import { Module } from '@nestjs/common'
+import { APP_GUARD } from '@nestjs/core'
+import { JwtModule } from '@nestjs/jwt'
+import { SETTINGS, type Settings } from '../../config/settings.js'
+import { UsersModule } from '../users/users.module.js'
+import { AuthService } from './domain/auth.service.js'
+import { SessionsRepository } from './domain/sessions.repository.js'
+import { AuthController } from './http/auth.controller.js'
+import { AuthGuard } from './http/auth.guard.js'
+import { PostgresSessionsRepository } from './persistence/postgres-sessions.repository.js'
+import { UserDeletedListener } from './user-deleted.listener.js'
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, Token])],
+  imports: [
+    UsersModule,
+    JwtModule.registerAsync({
+      inject: [SETTINGS],
+      useFactory: ({ accessTokenSecret }: Settings) => ({
+        secret: accessTokenSecret,
+        signOptions: { algorithm: 'HS256' },
+        verifyOptions: { algorithms: ['HS256'] },
+      }),
+    }),
+  ],
   controllers: [AuthController],
-  providers: [AuthService, JwtService, ...provideAuthRepository()],
+  providers: [
+    AuthService,
+    UserDeletedListener,
+    { provide: SessionsRepository, useClass: PostgresSessionsRepository },
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
 })
 export class AuthModule {}
