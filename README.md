@@ -1,84 +1,91 @@
-# Nest Api Monolith
+<p align="center">
+  <img alt="" src="docs/icon.svg" width="56" />
+</p>
+<h1 align="center">Nest API Monolith</h1>
+<p align="center">
+  The backend of a fictional online lender, split into modules that work on their own.
+</p>
+<p align="center">
+  <a href="https://geisiel.com"><b>Portfolio</b></a>
+</p>
 
-A robust, modular backend API built with [NestJS](https://nestjs.com/) for managing users, authentication, and likes. Designed for scalability, security, and easy integration with frontend clients.
+```mermaid
+flowchart LR
+  customer([Customer]) -->|asks for credit| requests[Credit requests]
+  customer -->|proof of income| requests
+  requests --> storage[(File storage)]
+  requests -->|queue| engine[Credit service]
+  engine -->|approved or denied| email[E-mail]
+  engine -->|in doubt| analyst([Analyst])
+  analyst -->|decides| email
+```
 
-## Features
+A customer creates an account and asks for credit. The request is analysed in the background, and an analyst decides
+the ones in doubt. No real money or credit bureau is involved.
 
-- **User Management:** Register, update, and delete users with secure password handling.
-- **Authentication:** JWT-based authentication with access and refresh tokens, secure cookie handling, and token refresh endpoint.
-- **Likes System:** Authenticated users can create, update, and remove "likes" for various entities.
-- **Modular Architecture:** Clean separation of concerns using NestJS modules for Auth, Users, and Likes.
-- **TypeORM & MySQL:** Flexible repository pattern supporting both in-memory and MySQL storage.
-- **Validation & Error Handling:** Global validation pipes and exception filters for consistent API responses.
-- **CORS & Environment Config:** Secure CORS setup and environment-based configuration.
+## How a request is decided
 
-## API Overview
+| Installment | Answer |
+|---|---|
+| Up to 30% of the monthly income | Approved |
+| Up to 40% | An analyst decides |
+| Above 40% | Denied |
 
-All endpoints are prefixed with `/api/v1`.
+Requests above 10,000 need a proof of income and are never approved automatically: the analyst opens the document
+and compares it with the income the customer declared. Each customer can have one open request at a time.
 
-### Auth
+## The modules
 
-- `POST /api/v1/auth/sign-in` — User login (returns tokens in cookies)
-- `POST /api/v1/auth/sign-up` — User registration
-- `POST /api/v1/auth/refresh` — Refresh access token using refresh token
+| Module | What it does | Where it keeps data |
+|---|---|---|
+| `auth` | Sign-up, sign-in and sessions | PostgreSQL |
+| `users` | The customer's account | PostgreSQL |
+| `credit-requests` | Requests, documents and decisions | PostgreSQL and S3 |
+| `notifications` | E-mails | Nothing |
+| `management` | Searches for the analyst, in GraphQL | Its own copy in MongoDB |
+| `credit-engine` | Analyses a request, running as a separate service | Nothing |
 
-### Users
+No module reads another module's tables. When something happens, such as a new account or a decision, the module saves an
+event in the same transaction as the change. The event then goes to a Redis queue for each module that needs it.
 
-- `PUT /api/v1/users/:id` — Update user (requires authentication)
-- `DELETE /api/v1/users/:id` — Delete user (requires authentication)
+## When something fails
 
-### Likes
+- **The credit service is down:** the job tries three times, then sends the request to an analyst.
+- **The API stops halfway:** the event is already in the database, so the work continues when it starts again.
+- **Two analysts decide at once:** the first decision stays and the second gets an error.
+- **Someone reuses an old session token:** the session is closed.
 
-- `POST /api/v1/likes/:id` — Create a like (requires authentication)
-- `GET /api/v1/likes/:id` — Get all likes for a user (requires authentication)
-- `PUT /api/v1/likes/:id` — Update a like (requires authentication)
-- `DELETE /api/v1/likes/:id` — Remove a like (requires authentication)
+## What is simulated
 
-## Getting Started
+E-mails are written to the console instead of being sent. The credit service only applies the rule above. There are no
+screens, payments or interest.
 
+## Running it
 
-- Node.js 18+
-- MySQL database (or use in-memory for development)
-
-### Installation
+You need Docker. One command starts both services, the databases and the file storage:
 
 ```bash
-npm install
+docker compose up --build
 ```
 
-### Environment Variables
-
-Create a `.env` file with the following (example):
-
-```
-TYPEORM_TYPE=mysql
-TYPEORM_HOST=localhost
-TYPEORM_PORT=3306
-TYPEORM_USERNAME=root
-TYPEORM_PASSWORD=yourpassword
-TYPEORM_DATABASE=tmdb_catalogue
-JWT_ACCESS_SECRET=your_jwt_access_secret
-JWT_REFRESH_SECRET=your_jwt_refresh_secret
-APP_CLIENT_URL=http://localhost:3010
-NODE_ENV=development
-```
-
-### Running the Server
+The API answers at `http://localhost:3000/api/v1`. Create an account and ask for credit:
 
 ```bash
-npm run start:dev
+curl -c cookies.txt -H 'content-type: application/json' \
+  -d '{"name":"Ana","email":"ana@example.com","password":"long enough"}' \
+  http://localhost:3000/api/v1/auth/sign-up
+
+curl -b cookies.txt -H 'content-type: application/json' \
+  -d '{"amount":2000,"installments":10,"monthlyIncome":3000}' \
+  http://localhost:3000/api/v1/credit-requests
 ```
 
-The API will be available at `http://localhost:3000/api/v1`.
+The analyst signs in with `analyst@example.com` and `local-analyst`. These and the other passwords are for local use
+only. To change them, copy `.env.example` to `.env` before the first start.
 
-## Project Structure
-
-- `src/modules/auth` — Authentication logic and endpoints
-- `src/modules/users` — User management
-- `src/modules/likes` — Likes system
-- `src/common` — Shared guards, filters, and constants
-- `src/config` — Configuration files
+With everything running, `npm install` and `npm run test:e2e` test the whole flow. `npm test` runs the unit tests and
+does not need Docker. All the routes are in [docs/routes.md](docs/routes.md).
 
 ## License
 
-- [MIT](https://choosealicense.com/licenses/mit/)
+[MIT](LICENSE)
