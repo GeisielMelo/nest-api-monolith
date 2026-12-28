@@ -1,0 +1,131 @@
+name: nest-api-monolith
+
+services:
+  api:
+    build: .
+    image: nest-api-monolith
+    init: true
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://lender:${POSTGRES_PASSWORD:-local-postgres}@postgres:5432/lender
+      REDIS_URL: redis://:${REDIS_PASSWORD:-local-redis}@redis:6379
+      MONGO_URL: mongodb://lender:${MONGO_PASSWORD:-local-mongo}@mongo:27017/lender?authSource=admin
+      CREDIT_ENGINE_URL: http://credit-engine:3001
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-local-access-token-secret-change-me}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      STORAGE_ENDPOINT: http://storage:3900
+      STORAGE_BUCKET: documents
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-GK000000000000000000000001}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-0000000000000000000000000000000000000000000000000000000000000001}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+      storage: { condition: service_healthy }
+      credit-engine: { condition: service_started }
+    networks: [backend]
+
+  migrate:
+    image: nest-api-monolith
+    command: ['node', 'dist/database/migrate.js']
+    environment:
+      DATABASE_URL: postgres://lender:${POSTGRES_PASSWORD:-local-postgres}@postgres:5432/lender
+      ANALYST_EMAIL: ${ANALYST_EMAIL:-analyst@example.com}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD:-local-analyst}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [backend]
+
+  credit-engine:
+    image: nest-api-monolith
+    command: ['node', 'dist/credit-main.js']
+    init: true
+    restart: unless-stopped
+    environment:
+      CREDIT_ENGINE_PORT: 3001
+    ports:
+      - '127.0.0.1:3001:3001'
+    networks: [backend]
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lender
+      POSTGRES_DB: lender
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-postgres}
+    ports:
+      - '127.0.0.1:5443:5432'
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'lender', '-h', '127.0.0.1']
+      interval: 2s
+      retries: 30
+    networks: [backend]
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:-local-redis}']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-local-redis}
+    ports:
+      - '127.0.0.1:6380:6379'
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      retries: 30
+    networks: [backend]
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: lender
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-local-mongo}
+    ports:
+      - '127.0.0.1:27018:27017'
+    volumes:
+      - mongo:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--host', '127.0.0.1', '--eval', 'db.runCommand({ ping: 1 }).ok']
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  storage:
+    image: dxflrs/garage:v2.4.1
+    restart: unless-stopped
+    command: ['/garage', 'server', '--single-node', '--default-bucket']
+    environment:
+      GARAGE_RPC_SECRET: ${STORAGE_RPC_SECRET:-0000000000000000000000000000000000000000000000000000000000000002}
+      GARAGE_DEFAULT_BUCKET: documents
+      GARAGE_DEFAULT_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-GK000000000000000000000001}
+      GARAGE_DEFAULT_SECRET_KEY: ${STORAGE_SECRET_KEY:-0000000000000000000000000000000000000000000000000000000000000001}
+    ports:
+      - '127.0.0.1:3910:3900'
+    volumes:
+      - ./docker/garage.toml:/etc/garage.toml:ro
+      - storage:/var/lib/garage
+    healthcheck:
+      test: ['CMD', '/garage', 'status']
+      interval: 3s
+      retries: 20
+    networks: [backend]
+
+networks:
+  backend:
+
+volumes:
+  postgres:
+  redis:
+  mongo:
+  mongo-config:
+  storage:
