@@ -6,7 +6,6 @@ import type { Role } from '../../modules/users/domain/user.js'
 export interface AuthenticatedUser {
   id: string
   role: Role
-  sessionId: string
 }
 
 export type AuthenticatedRequest = Request & { user?: AuthenticatedUser }

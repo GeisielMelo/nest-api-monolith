@@ -7,7 +7,7 @@ import { ACCESS_LIFETIME, AuthService, REFRESH_LIFETIME, type Tokens } from '../
 import { SignInDto, SignUpDto } from './auth.dto.js'
 
 export const ACCESS_COOKIE = 'access_token'
-export const REFRESH_COOKIE = 'refresh_token'
+const REFRESH_COOKIE = 'refresh_token'
 
 @Public()
 @Controller('auth')

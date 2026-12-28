@@ -29,7 +29,6 @@ export function loadCreditEngineSettings() {
 export function loadSettings() {
   return {
     port: integer('PORT', 3000),
-    production: process.env.NODE_ENV === 'production',
     secureCookies: text('SECURE_COOKIES', 'false') === 'true',
     accessTokenSecret: text('ACCESS_TOKEN_SECRET'),
     database: loadDatabaseSettings(),
